@@ -19,11 +19,16 @@ jobs:
       - name: Delete AI, terminal, FileBrowser, FTP and LED code
         run: |
           J=app/src/main/java/com/whykangkang/wrthub
+          T=app/src/test/java/com/whykangkang/wrthub
           git rm -rf --ignore-unmatch \
             $J/ui/services/terminal \
             $J/ui/services/filebrowser \
             $J/ui/services/ftp \
             $J/ui/services/led \
+            $T/ui/services/terminal \
+            $T/ui/services/filebrowser \
+            $T/ui/services/ftp \
+            $T/ui/services/led \
             $J/api/AiAssistant.java \
             $J/api/TtydApi.java \
             $J/ui/settings/AiSettingsActivity.java \

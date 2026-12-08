@@ -1,0 +1,97 @@
+name: Apply customizations
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/apply-customizations.yml'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Delete AI, terminal, FileBrowser, FTP and LED code
+        run: |
+          J=app/src/main/java/com/whykangkang/wrthub
+          git rm -rf --ignore-unmatch \
+            $J/ui/services/terminal \
+            $J/ui/services/filebrowser \
+            $J/ui/services/ftp \
+            $J/ui/services/led \
+            $J/api/AiAssistant.java \
+            $J/api/TtydApi.java \
+            $J/ui/settings/AiSettingsActivity.java \
+            app/src/main/assets/ai_system_prompt.txt \
+            app/src/main/assets/ttyd_bridge.js
+          list=$(find app/src/main/res -type f \( -iname '*terminal*' -o -iname '*_ai_*' -o -iname 'ai_*' -o -iname '*ttyd*' \))
+          echo "--- resource files removed ---"
+          echo "$list"
+          if [ -n "$list" ]; then echo "$list" | xargs git rm -f; fi
+
+      - name: Remove references to deleted code
+        run: |
+          J=app/src/main/java/com/whykangkang/wrthub
+          M=app/src/main/AndroidManifest.xml
+          perl -0pi -e 's/\s*<!--(?:(?!-->).)*-->(?=\s*<activity\s+android:name="\.ui\.services\.terminal\.TerminalActivity")//s' $M
+          perl -0pi -e 's/\s*<activity\s+android:name="\.ui\.services\.(?:terminal|filebrowser|ftp|led)\.\w+"[^>]*\/>//sg' $M
+          perl -0pi -e 's/\s*<activity\s+android:name="\.ui\.settings\.AiSettingsActivity"[^>]*\/>//sg' $M
+          C=$J/manager/ServiceCatalog.java
+          perl -0pi -e 's/import com\.whykangkang\.wrthub\.ui\.services\.(?:terminal\.TerminalActivity|filebrowser\.FileBrowserActivity|ftp\.FtpServiceActivity|led\.LedConfigActivity);\n//g' $C
+          perl -0pi -e 's/\n\s*new Descriptor\(ServiceId\.FILEBROWSER,.*?svc_need_filebrowser\),//s' $C
+          perl -0pi -e 's/\n\s*new Descriptor\(ServiceId\.FTP,.*?svc_need_vsftpd\),//s' $C
+          perl -0pi -e 's/\n\s*new Descriptor\(ServiceId\.TERMINAL,.*?svc_need_ttyd\),//s' $C
+          perl -0pi -e 's/,\n\s*new Descriptor\(ServiceId\.LED,.*?LedConfigActivity\.class, null, null, 0\)//s' $C
+          S=$J/ui/settings/SettingsFragment.java
+          sed -i '/import com.whykangkang.wrthub.api.AiAssistant;/d' $S
+          perl -0pi -e 's/\n\s*generalRows\.addView\(separator\(\)\);\n\s*generalRows\.addView\(valueRow\(R\.string\.ai_title,.*?AiSettingsActivity\.class\)\)\)\);//s' $S
+          perl -0pi -e 's/\n\s*otherRows\.addView\(actionRow\(R\.string\.set_about, R\.color\.label_primary, this::showAbout\)\);\n\s*otherRows\.addView\(separator\(\)\);//' $S
+          D=$J/ui/dashboard/DashboardFragment.java
+          perl -0pi -e 's/\n\s*favoritesCard = buildFavoritesCard\(\);\n\s*container\.addView\(favoritesCard\);//; s/\n\s*container\.addView\(buildBackupUpgradeCard\(\)\);//; s/\n\s*container\.addView\(buildSecurityCard\(\)\);//; s/\n\s*refreshFavoritesAvailabilityIfNeeded\(\);//' $D
+          echo "--- updateUI after edit ---"
+          sed -n '/private void updateUI()/,/^    }/p' $D
+          echo "--- service catalog list after edit ---"
+          grep -n 'new Descriptor' $C
+          echo "--- settings rows after edit ---"
+          grep -n 'otherRows.addView\|ai_title' $S
+          echo "--- remaining references (must be none) ---"
+          if grep -rIn -E 'AiAssistant|AiSettings|TerminalActivity|TerminalAiSheet|TtydApi|FileBrowserActivity|FileBrowserBrowseActivity|FilePreviewActivity|FtpServiceActivity|FtpBrowserActivity|LedConfigActivity|ui\.services\.(filebrowser|ftp|led|terminal)|container\.addView\((favoritesCard|buildBackupUpgradeCard|buildSecurityCard)|R\.(string|drawable|layout)\.(ai_|term_|svc_ai_terminal|svc_need_ttyd|activity_terminal|activity_ai_settings)' app/src --include=*.java --include=*.xml; then
+            echo "ERROR: leftover references, nothing committed"
+            exit 1
+          fi
+          echo none
+
+      - name: Remove unused AI and terminal strings, rename app
+        run: |
+          for f in app/src/main/res/values/strings.xml app/src/main/res/values-zh/strings.xml; do
+            sed -i -E '/<string name="(ai_[a-z_0-9]*|term_[a-z_0-9]*|svc_ai_terminal[a-z_0-9]*|svc_need_ttyd)">.*<\/string>\s*$/d' "$f"
+            sed -i 's|<string name="app_name">[^<]*</string>|<string name="app_name">OpenWrt</string>|' "$f"
+          done
+          grep -n 'name="app_name"' app/src/main/res/values*/strings.xml
+
+      - name: Commit and push
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --stat
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "chore: apply customizations (remove AI, FileBrowser, FTP, LED, dashboard cards, About row)"
+            git pull --rebase origin main
+            git push origin HEAD:main
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger APK build
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run android-apk.yml --ref main

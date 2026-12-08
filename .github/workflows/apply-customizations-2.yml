@@ -1,0 +1,87 @@
+name: Apply customizations 2
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/apply-customizations-2.yml'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Patch dashboard, service catalog, plugin list and manifest
+        run: |
+          J=app/src/main/java/com/whykangkang/wrthub
+          D=$J/ui/dashboard/DashboardFragment.java
+          C=$J/manager/ServiceCatalog.java
+          F=$J/ui/services/ServicesFragment.java
+          P=$J/api/PluginChecker.java
+          M=app/src/main/AndroidManifest.xml
+          sed -i 's/private View collapsibleCard(/View collapsibleCard(/' $D
+          if ! grep -q 'NetworkInfoCard' $D; then
+            perl -0pi -e 's/(\n\s*)container\.addView\(buildMetricsGrid\(\)\);/$1View netInfoCard = NetworkInfoCard.build(this, requireContext(), container);$1if (netInfoCard != null) container.addView(netInfoCard);$1container.addView(buildMetricsGrid());/' $D
+          fi
+          if ! grep -q 'NLBWMON' $C; then
+            perl -0pi -e 's/VNSTAT\("vnstat"\),/VNSTAT("vnstat"),\n        NLBWMON("nlbwmon"),/' $C
+            perl -0pi -e 's/\n\s*new Descriptor\(ServiceId\.DEVICE_RATE_LIMIT,.*?svc_need_eqos\),//s' $C
+            perl -0pi -e 's/new Descriptor\(ServiceId\.VNSTAT,.*?svc_need_vnstat\),/new Descriptor(ServiceId.NLBWMON, R.string.svc_nlbw, R.string.svc_nlbw_sub, R.drawable.svc_vnstat, R.color.ios_teal, NlbwmonActivity.class, PluginChecker.Plugin.NLBWMON, "luci-app-nlbwmon", R.string.svc_need_nlbw),/s' $C
+            perl -0pi -e 's/(import com\.whykangkang\.wrthub\.ui\.services\.log\.SystemLogActivity;)/$1\nimport com.whykangkang.wrthub.ui.services.nlbw.NlbwmonActivity;/' $C
+            perl -0pi -e 's/\n\s*ServiceId\.DEVICE_RATE_LIMIT,//; s/ServiceId\.VNSTAT,/ServiceId.NLBWMON,/' $F
+            perl -0pi -e 's/VNSTAT\("vnstat"\),/VNSTAT("vnstat"),\n        NLBWMON("nlbwmon"),/' $P
+            perl -0pi -e 's/(\n\s*)<receiver/$1<activity android:name=".ui.services.nlbw.NlbwmonActivity" android:exported="false" \/>$1<receiver/' $M
+          fi
+          echo "--- dashboard updateUI ---"
+          sed -n '/private void updateUI()/,/^    }/p' $D
+          echo "--- service catalog ---"
+          grep -n 'new Descriptor' $C
+          echo "--- services groups ---"
+          grep -n 'ServiceId\.' $F
+          grep -q 'NetworkInfoCard.build' $D
+          grep -q 'NlbwmonActivity.class' $C
+          grep -q 'Plugin.NLBWMON' $C
+          grep -q 'NLBWMON' $P
+          grep -q 'NlbwmonActivity' $M
+          grep -q 'ServiceId.NLBWMON' $F
+          if grep -q 'DEVICE_RATE_LIMIT' $F; then
+            echo "ERROR: rate limit still listed"
+            exit 1
+          fi
+
+      - name: Rename WrtHub to OpenWrt in display strings
+        run: |
+          for f in app/src/main/res/values/strings.xml app/src/main/res/values-zh/strings.xml; do
+            sed -i -E 's/\bWrtHub\b/OpenWrt/g' "$f"
+            sed -i 's|<string name="app_name">[^<]*</string>|<string name="app_name">OpenWrt</string>|' "$f"
+          done
+          grep -n 'name="app_name"' app/src/main/res/values*/strings.xml
+          echo "--- remaining WrtHub in resources ---"
+          grep -rn 'WrtHub' app/src/main/res || echo none
+
+      - name: Commit and push
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --stat
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "chore: apply network info card, nlbwmon entry and OpenWrt naming"
+            git pull --rebase origin main
+            git push origin HEAD:main
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger APK build
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run android-apk.yml --ref main

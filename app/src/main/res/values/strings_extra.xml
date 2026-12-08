@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="netinfo_title">Network Info</string>
+    <string name="netinfo_status">Status</string>
+    <string name="netinfo_online">Connected</string>
+    <string name="netinfo_offline">Disconnected</string>
+    <string name="netinfo_loading">Loading...</string>
+    <string name="netinfo_account">Account</string>
+    <string name="netinfo_ip">IP Address</string>
+    <string name="netinfo_gateway">Gateway</string>
+    <string name="netinfo_dns">DNS</string>
+    <string name="netinfo_uptime">Online Time</string>
+    <string name="netinfo_uptime_fmt">%1$dd %2$dh %3$dm</string>
+    <string name="netinfo_device">Interface</string>
+
+    <string name="svc_nlbw">Bandwidth Monitor</string>
+    <string name="svc_nlbw_sub">Traffic distribution by device and app</string>
+    <string name="svc_need_nlbw">Install luci-app-nlbwmon on the main router to use Bandwidth Monitor.</string>
+    <string name="nlbw_by_host">By device</string>
+    <string name="nlbw_by_app">By application</string>
+    <string name="nlbw_other">Other</string>
+    <string name="nlbw_empty">No data recorded yet.</string>
+    <string name="nlbw_summary">Download %1$s · Upload %2$s · %3$d connections · %4$d items</string>
+    <string name="nlbw_item_detail">↓ %1$s   ↑ %2$s · %3$d connections</string>
+    <string name="nlbw_failed">Failed to read nlbwmon data: %1$s</string>
+    <string name="nlbw_denied">Permission denied. Make sure luci-app-nlbwmon is installed and your router account is allowed to run nlbwmon-action.</string>
+</resources>

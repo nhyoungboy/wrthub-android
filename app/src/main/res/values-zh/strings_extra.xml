@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="netinfo_title">网络信息</string>
+    <string name="netinfo_status">状态</string>
+    <string name="netinfo_online">已连接</string>
+    <string name="netinfo_offline">未连接</string>
+    <string name="netinfo_loading">加载中...</string>
+    <string name="netinfo_account">拨号账号</string>
+    <string name="netinfo_ip">IP 地址</string>
+    <string name="netinfo_gateway">网关</string>
+    <string name="netinfo_dns">DNS</string>
+    <string name="netinfo_uptime">在线时长</string>
+    <string name="netinfo_uptime_fmt">%1$d天 %2$d小时 %3$d分</string>
+    <string name="netinfo_device">接口</string>
+
+    <string name="svc_nlbw">宽带监控</string>
+    <string name="svc_nlbw_sub">设备与应用的流量分布</string>
+    <string name="svc_need_nlbw">需要先在主路由上安装 luci-app-nlbwmon 才能使用宽带监控。</string>
+    <string name="nlbw_by_host">按设备</string>
+    <string name="nlbw_by_app">按应用</string>
+    <string name="nlbw_other">其他</string>
+    <string name="nlbw_empty">暂无统计数据</string>
+    <string name="nlbw_summary">下载 %1$s · 上传 %2$s · 连接 %3$d · 共 %4$d 项</string>
+    <string name="nlbw_item_detail">↓ %1$s   ↑ %2$s · %3$d 连接</string>
+    <string name="nlbw_failed">读取 nlbwmon 数据失败:%1$s</string>
+    <string name="nlbw_denied">权限被拒绝。请确认路由器已安装 luci-app-nlbwmon,并且当前账号允许执行 nlbwmon-action。</string>
+</resources>

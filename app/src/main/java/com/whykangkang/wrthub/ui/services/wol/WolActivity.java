@@ -29,10 +29,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 网络唤醒,对应 iOS WOLViewController。
+ * Wake on LAN screen.
  *
- * 三组:目标主机 / 设置(两个工具都在时选唤醒程序;etherwake 才有发包网卡和广播)/ 唤醒按钮。
- * 记住上次唤醒的目标和网卡 —— WOL 多数时候是反复唤醒同一台机器。
+ * Three groups: target host / settings (program choice when both tools exist; interface and
+ * broadcast for etherwake) / wake button. Targets saved in the router's luci-wol config are
+ * listed first in the host picker and bring their interface, broadcast flag and password.
+ * The last target and interface are remembered per router.
  */
 public class WolActivity extends AppCompatActivity {
 
@@ -42,9 +44,11 @@ public class WolActivity extends AppCompatActivity {
     private SharedPreferences prefs;
 
     private WolApi.Tools tools = new WolApi.Tools();
+    private WolApi.Config config = new WolApi.Config();
     private List<WolApi.Host> hosts = new ArrayList<>();
     private List<WolApi.Iface> interfaces = new ArrayList<>();
     private String selectedMac;
+    private String selectedPassword;
     private String executable = WolApi.ETHERWAKE;
     private String iface;
     private boolean broadcast;
@@ -71,9 +75,12 @@ public class WolActivity extends AppCompatActivity {
         return "wol.lastIface." + OpenWrtApi.getInstance().getHost();
     }
 
-    /** 当前选中目标的显示名(可能不在列表里 —— 关机的机器没有租约) */
+    /** Display name of the selected target; it may be missing from the lists (a powered-off host has no lease) */
     private String selectedDisplay() {
         if (selectedMac == null) return null;
+        for (WolApi.Target t : config.targets) {
+            if (t.mac.equals(selectedMac)) return t.name + " (" + t.mac + ")";
+        }
         for (WolApi.Host h : hosts) {
             if (h.mac.equals(selectedMac)) return h.display(this);
         }
@@ -81,7 +88,7 @@ public class WolActivity extends AppCompatActivity {
     }
 
     // =====================================================================
-    // 载入
+    // Loading
     // =====================================================================
 
     private void load() {
@@ -90,6 +97,7 @@ public class WolActivity extends AppCompatActivity {
             public void onSuccess(WolApi.Tools result) {
                 tools = result;
                 executable = result.preferred();
+                applyDefaultExecutable();
                 loaded = true;
                 render();
             }
@@ -98,6 +106,25 @@ public class WolActivity extends AppCompatActivity {
             public void onFailure(ApiError error) {
                 loaded = true;
                 render();
+            }
+        });
+        WolApi.loadConfig(new ApiCallback<WolApi.Config>() {
+            @Override
+            public void onSuccess(WolApi.Config result) {
+                config = result;
+                applyDefaultExecutable();
+                if (selectedPassword == null) {
+                    for (WolApi.Target t : config.targets) {
+                        if (t.mac.equals(selectedMac) && !t.password.isEmpty()) {
+                            selectedPassword = t.password;
+                        }
+                    }
+                }
+                render();
+            }
+
+            @Override
+            public void onFailure(ApiError error) {
             }
         });
         WolApi.loadHosts(this, new ApiCallback<List<WolApi.Host>>() {
@@ -115,7 +142,7 @@ public class WolActivity extends AppCompatActivity {
             @Override
             public void onSuccess(List<WolApi.Iface> list) {
                 interfaces = list;
-                // 没选过(或上次选的网卡已经不在了)就默认第一个 —— 网桥排在最前
+                // nothing chosen yet (or the old one is gone): first entry, bridges come first
                 boolean found = false;
                 for (WolApi.Iface i : list) if (i.name.equals(iface)) found = true;
                 if (iface == null || !found) iface = list.isEmpty() ? null : list.get(0).name;
@@ -128,11 +155,25 @@ public class WolActivity extends AppCompatActivity {
         });
     }
 
+    /** When both tools exist, follow the default program saved in the router's luci-wol config */
+    private void applyDefaultExecutable() {
+        if (!(tools.etherwake && tools.wol)) return;
+        if (WolApi.ETHERWAKE.equals(config.executable)) {
+            executable = WolApi.ETHERWAKE;
+        } else if (tools.wolPath.equals(config.executable)) {
+            executable = tools.wolPath;
+        }
+    }
+
+    private String wolLabel() {
+        return tools.viaLuciWol ? "Wakeonlan" : "WoL";
+    }
+
     // =====================================================================
-    // 界面
+    // UI
     // =====================================================================
 
-    /** etherwake 才有网卡和广播选项;两个工具都在时才需要选程序 */
+    /** Interface and broadcast exist for etherwake only; the program choice only when both tools exist */
     private List<String> settingRows() {
         List<String> rows = new ArrayList<>();
         if (tools.etherwake && tools.wol) rows.add("executable");
@@ -148,14 +189,12 @@ public class WolActivity extends AppCompatActivity {
         sections.removeAllViews();
         String notSelected = getString(R.string.wol_not_selected);
 
-        // 目标主机
         sections.addView(header(R.string.wol_section_target));
         LinearLayout target = card();
         String display = selectedDisplay();
         target.addView(valueRow(getString(R.string.wol_host),
                 display != null ? display : notSelected, this::pickHost));
 
-        // 设置
         List<String> rows = settingRows();
         if (!rows.isEmpty()) {
             sections.addView(header(R.string.wol_section_settings));
@@ -165,7 +204,7 @@ public class WolActivity extends AppCompatActivity {
                 switch (rows.get(i)) {
                     case "executable":
                         settings.addView(valueRow(getString(R.string.wol_executable),
-                                WolApi.ETHERWAKE.equals(executable) ? "Etherwake" : "WoL",
+                                WolApi.ETHERWAKE.equals(executable) ? "Etherwake" : wolLabel(),
                                 this::pickExecutable));
                         break;
                     case "iface":
@@ -184,7 +223,6 @@ public class WolActivity extends AppCompatActivity {
             }
         }
 
-        // 唤醒按钮
         spacer(dp(24));
         LinearLayout action = card();
         TextView wake = new TextView(this);
@@ -200,7 +238,6 @@ public class WolActivity extends AppCompatActivity {
         action.addView(wake, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // 页脚
         TextView footer = new TextView(this);
         footer.setText(loaded && !tools.any() ? R.string.wol_no_tools : R.string.wol_footer);
         footer.setTextSize(13);
@@ -223,7 +260,7 @@ public class WolActivity extends AppCompatActivity {
         return t;
     }
 
-    /** 新建一张分组卡片,加到页面上,返回卡片里放行的容器 */
+    /** Add a new group card to the page and return the container for its rows */
     private LinearLayout card() {
         MaterialCardView card = (MaterialCardView) LayoutInflater.from(this)
                 .inflate(R.layout.view_section_card, sections, false);
@@ -240,7 +277,7 @@ public class WolActivity extends AppCompatActivity {
         ((TextView) row.findViewById(R.id.row_label)).setText(label);
         TextView v = row.findViewById(R.id.row_value);
         v.setText(value);
-        // MAC + 名字可能很长:限制在一行,从中间省略
+        // MAC plus name can be long: one line, ellipsize in the middle
         v.setSingleLine(true);
         v.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         v.setMaxWidth(getResources().getDisplayMetrics().widthPixels * 3 / 5);
@@ -264,7 +301,7 @@ public class WolActivity extends AppCompatActivity {
         return tv.resourceId;
     }
 
-    /** 弹窗标题 + 说明(列表弹窗不能同时 setMessage,用自定义标题带上说明) */
+    /** Dialog title plus a hint (list dialogs cannot also call setMessage) */
     private View titleView(@StringRes int title, @StringRes int message) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -284,25 +321,32 @@ public class WolActivity extends AppCompatActivity {
     }
 
     // =====================================================================
-    // 交互
+    // Actions
     // =====================================================================
 
+    /** Saved targets first, then hosts seen on the LAN, then manual MAC entry */
     private void pickHost() {
-        int n = Math.min(40, hosts.size());
-        CharSequence[] items = new CharSequence[n + 1];
-        for (int i = 0; i < n; i++) items[i] = hosts.get(i).display(this);
-        items[n] = getString(R.string.wol_manual_mac);
+        int nt = config.targets.size();
+        int nh = Math.min(40, hosts.size());
+        CharSequence[] items = new CharSequence[nt + nh + 1];
+        for (int i = 0; i < nt; i++) {
+            WolApi.Target t = config.targets.get(i);
+            items[i] = t.name + " (" + t.mac + ")";
+        }
+        for (int i = 0; i < nh; i++) items[nt + i] = hosts.get(i).display(this);
+        items[nt + nh] = getString(R.string.wol_manual_mac);
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.wol_pick_host)
                 .setItems(items, (d, which) -> {
-                    if (which == n) promptMac();
-                    else select(hosts.get(which).mac);
+                    if (which < nt) selectTarget(config.targets.get(which));
+                    else if (which < nt + nh) select(hosts.get(which - nt).mac);
+                    else promptMac();
                 })
                 .setNegativeButton(R.string.action_cancel, null)
                 .show();
     }
 
-    /** 要唤醒的机器多半已经关机,不在 DHCP 租约里,所以手动输入是常用路径而不是兜底 */
+    /** Hosts to wake are usually powered off and have no lease, so manual entry is a normal path */
     private void promptMac() {
         EditText field = new EditText(this);
         field.setHint("AA:BB:CC:DD:EE:FF");
@@ -332,7 +376,21 @@ public class WolActivity extends AppCompatActivity {
 
     private void select(String mac) {
         selectedMac = mac;
+        selectedPassword = null;
         prefs.edit().putString(lastMacKey(), mac).apply();
+        render();
+    }
+
+    /** A saved target brings its own interface, broadcast flag and password */
+    private void selectTarget(WolApi.Target t) {
+        selectedMac = t.mac;
+        selectedPassword = t.password.isEmpty() ? null : t.password;
+        if (!t.iface.isEmpty()) {
+            iface = t.iface;
+            prefs.edit().putString(lastIfaceKey(), iface).apply();
+        }
+        broadcast = t.broadcast;
+        prefs.edit().putString(lastMacKey(), t.mac).apply();
         render();
     }
 
@@ -344,8 +402,8 @@ public class WolActivity extends AppCompatActivity {
             labels.add("Etherwake");
         }
         if (tools.wol) {
-            paths.add(WolApi.WOL);
-            labels.add("WoL");
+            paths.add(tools.wolPath);
+            labels.add(wolLabel());
         }
         new MaterialAlertDialogBuilder(this)
                 .setCustomTitle(titleView(R.string.wol_executable, R.string.wol_executable_hint))
@@ -359,7 +417,7 @@ public class WolActivity extends AppCompatActivity {
                 .show();
     }
 
-    /** 与网页端 widgets.DeviceSelect 一样是选,不是填 —— 填错网卡名 etherwake 直接报错 */
+    /** Like the web page's DeviceSelect: choose, do not type, a wrong name makes etherwake fail */
     private void pickInterface() {
         if (interfaces.isEmpty()) {
             alert(getString(R.string.wol_no_iface));
@@ -396,13 +454,13 @@ public class WolActivity extends AppCompatActivity {
         String mac = selectedMac;
         waking = true;
         render();
-        WolApi.wake(mac, executable, iface, broadcast, new ApiCallback<String>() {
+        WolApi.wake(mac, executable, iface, broadcast, selectedPassword, new ApiCallback<String>() {
             @Override
             public void onSuccess(String output) {
                 waking = false;
                 render();
                 String detail = output == null ? "" : output.trim();
-                // 唤醒包是单向的,发出去就没有回执 —— 别说成「已唤醒」
+                // A wake packet is one-way: there is no reply, so do not claim the host is awake
                 alert(getString(R.string.wol_sent, mac) + (detail.isEmpty() ? "" : "\n\n" + detail));
             }
 

@@ -13,42 +13,72 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * WOL 网络唤醒,对应 iOS OpenWrtAPI 的 WOL 扩展。
+ * Wake on LAN, matching luci-app-wol.
  *
- * 参数与网页端 luci-app-wol 完全一致(见 /luci-static/resources/view/wol.js):
- *  - etherwake: {@code -D -i <iface> [-b] <mac>}
- *  - wol:       {@code -v <mac>}
+ * Newer luci-app-wol exposes the ubus object luci.wol (stat / exec) and only allows
+ * /usr/bin/etherwake and /usr/bin/wakeonlan. When that object is present it is used for
+ * detection and for sending the packet; otherwise the old behaviour is kept (file.stat and
+ * file.exec on /usr/bin/etherwake and /usr/bin/wol).
  *
- * rpcd 的 ACL 只放行这两个固定路径(luci-app-wol 的 acl.d:
- * /usr/bin/etherwake 与 /usr/bin/wol 的 exec 权限),所以不能换别的命令。
+ * Saved targets (name, mac, iface, broadcast, password) and the default program live in the
+ * UCI config luci-wol and are read with loadConfig.
  */
 public final class WolApi {
 
     public static final String ETHERWAKE = "/usr/bin/etherwake";
     public static final String WOL = "/usr/bin/wol";
+    public static final String WAKEONLAN = "/usr/bin/wakeonlan";
+
+    /** true when the router provides luci.wol; decided by the last checkTools call */
+    private static boolean useLuciWol;
 
     private WolApi() {
     }
 
-    /** 两个唤醒工具,固件上不一定都装 */
+    /** The two wake tools; a router does not necessarily have both */
     public static final class Tools {
         public boolean etherwake;
+        /** the second tool: wakeonlan (luci.wol) or wol (old versions) */
         public boolean wol;
+        public String wolPath = WOL;
+        public boolean viaLuciWol;
 
         public boolean any() {
             return etherwake || wol;
         }
 
-        /** 默认用哪个。etherwake 能指定网卡和广播,优先它。 */
+        /** Default program. etherwake can pick the interface and broadcast, so it wins. */
         public String preferred() {
-            return etherwake ? ETHERWAKE : WOL;
+            return etherwake ? ETHERWAKE : wolPath;
         }
     }
 
-    /** 可唤醒的主机(来自 luci-rpc getHostHints) */
+    /** A saved target from the luci-wol UCI config */
+    public static final class Target {
+        public final String name;
+        public final String mac;
+        public final String iface;
+        public final boolean broadcast;
+        public final String password;
+
+        Target(String name, String mac, String iface, boolean broadcast, String password) {
+            this.name = name;
+            this.mac = mac;
+            this.iface = iface;
+            this.broadcast = broadcast;
+            this.password = password;
+        }
+    }
+
+    /** luci-wol UCI config: saved targets and the default program */
+    public static final class Config {
+        public final List<Target> targets = new ArrayList<>();
+        public String executable = "";
+    }
+
+    /** A host seen on the LAN (from luci-rpc getHostHints) */
     public static final class Host {
         public final String mac;
-        /** 路由器报上来的主机名。真机实测大半设备**没有**这个字段 */
         public final String name;
         public final String ip;
 
@@ -58,10 +88,7 @@ public final class WolApi {
             this.ip = ip == null ? "" : ip;
         }
 
-        /**
-         * 括号里显示的名字,优先级:「设备」页里起的名字 &gt; 主机名 &gt; IPv4/IPv6。
-         * 与网页端 {@code mac (name || ipv4 || ipv6 || '?')} 同一套退化顺序。
-         */
+        /** Label order: name set on the Devices page, then host name, then IPv4/IPv6 */
         public String label(Context c) {
             String nick = DeviceNameStore.get(c, mac);
             if (nick != null) return nick;
@@ -70,7 +97,7 @@ public final class WolApi {
             return "?";
         }
 
-        /** 与网页端一致:"AA:BB:CC:DD:EE:FF (书房电脑)" */
+        /** Same as the web page: "AA:BB:CC:DD:EE:FF (label)" */
         public String display(Context c) {
             return mac + " (" + label(c) + ")";
         }
@@ -80,7 +107,7 @@ public final class WolApi {
         }
     }
 
-    /** 发包网卡候选 */
+    /** Candidate interfaces to send from */
     public static final class Iface {
         public final String name;
         public final String type;
@@ -91,8 +118,34 @@ public final class WolApi {
         }
     }
 
-    /** 探测装了哪个唤醒工具。与网页端一致:file.stat 两个路径。回调在主线程。 */
+    /** Detect the installed tools. Callbacks run on the main thread. */
     public static void checkTools(ApiCallback<Tools> cb) {
+        OpenWrtApi.getInstance().makeUbusCall("luci.wol", "stat", null, null,
+                new ApiCallback<JsonObject>() {
+                    @Override
+                    public void onSuccess(JsonObject r) {
+                        if (r != null && (r.has("etherwake") || r.has("wakeonlan"))) {
+                            Tools tools = new Tools();
+                            tools.etherwake = flag(r, "etherwake");
+                            tools.wol = flag(r, "wakeonlan");
+                            tools.wolPath = WAKEONLAN;
+                            tools.viaLuciWol = true;
+                            useLuciWol = true;
+                            cb.onSuccess(tools);
+                        } else {
+                            checkToolsViaFile(cb);
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(ApiError error) {
+                        checkToolsViaFile(cb);
+                    }
+                });
+    }
+
+    private static void checkToolsViaFile(ApiCallback<Tools> cb) {
+        useLuciWol = false;
         OpenWrtApi api = OpenWrtApi.getInstance();
         Tools tools = new Tools();
         int[] pending = {2};
@@ -125,7 +178,51 @@ public final class WolApi {
         });
     }
 
-    /** 局域网里见过的主机,供选择唤醒目标;失败返回空列表 */
+    /** Read the luci-wol config (saved targets and default program); failure gives an empty config */
+    public static void loadConfig(ApiCallback<Config> cb) {
+        OpenWrtApi.getInstance().uciGetConfig("luci-wol", new ApiCallback<JsonObject>() {
+            @Override
+            public void onSuccess(JsonObject result) {
+                cb.onSuccess(parseConfig(result));
+            }
+
+            @Override
+            public void onFailure(ApiError error) {
+                cb.onSuccess(new Config());
+            }
+        });
+    }
+
+    /** Testable: uci get response to Config. Targets keep their order from the config file. */
+    public static Config parseConfig(JsonObject result) {
+        Config config = new Config();
+        if (result == null) return config;
+        JsonObject values = result.has("values") && result.get("values").isJsonObject()
+                ? result.getAsJsonObject("values") : result;
+        List<JsonObject> targets = new ArrayList<>();
+        for (Map.Entry<String, JsonElement> e : values.entrySet()) {
+            if (!e.getValue().isJsonObject()) continue;
+            JsonObject o = e.getValue().getAsJsonObject();
+            String type = str(o, ".type");
+            if ("target".equals(type)) {
+                targets.add(o);
+            } else if ("defaults".equals(e.getKey()) || "wol".equals(type)) {
+                String exe = str(o, "executable");
+                if (!exe.isEmpty()) config.executable = exe;
+            }
+        }
+        targets.sort((a, b) -> Integer.compare(index(a), index(b)));
+        for (JsonObject o : targets) {
+            String mac = normalizeMac(str(o, "mac"));
+            if (mac == null) continue;
+            String name = str(o, "name");
+            config.targets.add(new Target(name.isEmpty() ? mac : name, mac, str(o, "iface"),
+                    "1".equals(str(o, "broadcast")), str(o, "password")));
+        }
+        return config;
+    }
+
+    /** Hosts seen on the LAN, to pick a wake target; failure gives an empty list */
     public static void loadHosts(Context context, ApiCallback<List<Host>> cb) {
         Context app = context.getApplicationContext();
         OpenWrtApi.getInstance().getHostHints(new ApiCallback<JsonObject>() {
@@ -141,14 +238,14 @@ public final class WolApi {
         });
     }
 
-    /** 可单测:getHostHints 响应 → 主机列表。有名字的排前面,其余按显示名排。 */
+    /** Testable: getHostHints response to host list. Named hosts first, then by label. */
     public static List<Host> parseHosts(Context c, JsonObject data) {
         List<Host> hosts = new ArrayList<>();
         if (data == null) return hosts;
         for (Map.Entry<String, JsonElement> e : data.entrySet()) {
             if (!e.getValue().isJsonObject()) continue;
             JsonObject o = e.getValue().getAsJsonObject();
-            // 字段名各版本不一样:ipaddrs / ipv4 都见过
+            // field names differ between versions: ipaddrs / ipv4 both exist
             String v4 = first(o, "ipaddrs", "ipv4");
             String v6 = first(o, "ip6addrs", "ipv6");
             String name = o.has("name") && o.get("name").isJsonPrimitive()
@@ -156,7 +253,6 @@ public final class WolApi {
             hosts.add(new Host(e.getKey().toUpperCase(Locale.ROOT), name,
                     v4 != null ? v4 : (v6 != null ? v6 : "")));
         }
-        // 有名字的排前面 —— 几十台里只有几台有名字,一律按 MAC 排的话要找的那台会埋在中间
         hosts.sort((a, b) -> {
             boolean an = a.hasName(c), bn = b.hasName(c);
             if (an != bn) return an ? -1 : 1;
@@ -175,15 +271,7 @@ public final class WolApi {
         return null;
     }
 
-    /**
-     * 发包网卡候选(网页端的 widgets.DeviceSelect)。
-     *
-     * 数据源是 luci-rpc getNetworkDevices,过滤规则照搬网页端的
-     * noaliases / noinactive:跳过没 up 的(如 sit0)和回环 lo。
-     *
-     * 注意 uci etherwake.setup 里**没有** interface 这个选项(真机实测),
-     * 网页端那句 uci.get('etherwake','setup','interface') 永远是空,所以默认值得自己挑。
-     */
+    /** Interfaces to send from (luci-rpc getNetworkDevices): skips down devices and lo */
     public static void loadInterfaces(ApiCallback<List<Iface>> cb) {
         OpenWrtApi.getInstance().getNetworkDevices(new ApiCallback<JsonObject>() {
             @Override
@@ -198,7 +286,7 @@ public final class WolApi {
         });
     }
 
-    /** 可单测:网桥排最前(唤醒包通常要从 br-lan 发),其余按名字 */
+    /** Testable: bridges first (wake packets usually go out of br-lan), then by name */
     public static List<Iface> parseInterfaces(JsonObject data) {
         List<Iface> list = new ArrayList<>();
         if (data == null) return list;
@@ -218,14 +306,21 @@ public final class WolApi {
         return list;
     }
 
-    /**
-     * 发唤醒包。参数与网页端 handleWakeup 完全一致。成功回调 stdout。
-     *
-     * 必须看退出码:真机实测 etherwake 出错时是 code=3 + stderr 一句话,
-     * 不看退出码界面就会报「已发送」,实际上一个包都没发出去。
-     */
+    /** Send a wake packet without a password */
     public static void wake(String mac, String executable, String iface, boolean broadcast,
                             ApiCallback<String> cb) {
+        wake(mac, executable, iface, broadcast, null, cb);
+    }
+
+    /**
+     * Send a wake packet. Arguments follow luci-app-wol:
+     *  - etherwake:  -D [-i iface] [-b] [-p password] mac
+     *  - wakeonlan:  mac
+     *  - wol (old):  -v mac
+     * The exit code must be checked: etherwake reports errors with a non-zero code.
+     */
+    public static void wake(String mac, String executable, String iface, boolean broadcast,
+                            String password, ApiCallback<String> cb) {
         List<String> args = new ArrayList<>();
         if (ETHERWAKE.equals(executable)) {
             args.add("-D");
@@ -234,36 +329,51 @@ public final class WolApi {
                 args.add(iface);
             }
             if (broadcast) args.add("-b");
+            if (password != null && !password.isEmpty()) {
+                args.add("-p");
+                args.add(password);
+            }
+            args.add(mac);
+        } else if (WAKEONLAN.equals(executable)) {
             args.add(mac);
         } else {
-            // wol 自己找网卡,没有 iface / broadcast 选项
             args.add("-v");
             args.add(mac);
         }
-        OpenWrtApi.getInstance().fileExec(executable, args.toArray(new String[0]), 20,
-                new ApiCallback<JsonObject>() {
-                    @Override
-                    public void onSuccess(JsonObject r) {
-                        int code = r.has("code") ? r.get("code").getAsInt() : 0;
-                        String stdout = str(r, "stdout");
-                        String stderr = str(r, "stderr");
-                        if (code == 0) {
-                            cb.onSuccess(stdout);
-                        } else {
-                            String detail = (stderr.isEmpty() ? stdout : stderr).trim();
-                            cb.onFailure(new ApiError(ApiError.Type.UBUS_ERROR,
-                                    detail + " (exit " + code + ")", code));
-                        }
-                    }
+        ApiCallback<JsonObject> handler = new ApiCallback<JsonObject>() {
+            @Override
+            public void onSuccess(JsonObject r) {
+                int code = r.has("code") && !r.get("code").isJsonNull() ? r.get("code").getAsInt() : 0;
+                String stdout = str(r, "stdout");
+                String stderr = str(r, "stderr");
+                if (code == 0) {
+                    cb.onSuccess(stdout);
+                } else {
+                    String detail = (stderr.isEmpty() ? stdout : stderr).trim();
+                    cb.onFailure(new ApiError(ApiError.Type.UBUS_ERROR,
+                            detail + " (exit " + code + ")", code));
+                }
+            }
 
-                    @Override
-                    public void onFailure(ApiError error) {
-                        cb.onFailure(error);
-                    }
-                });
+            @Override
+            public void onFailure(ApiError error) {
+                cb.onFailure(error);
+            }
+        };
+        OpenWrtApi api = OpenWrtApi.getInstance();
+        if (useLuciWol) {
+            JsonObject params = new JsonObject();
+            params.addProperty("name", executable);
+            JsonArray arr = new JsonArray();
+            for (String a : args) arr.add(a);
+            params.add("args", arr);
+            api.makeUbusCall("luci.wol", "exec", params, 20, handler);
+        } else {
+            api.fileExec(executable, args.toArray(new String[0]), 20, handler);
+        }
     }
 
-    /** 可单测:MAC 规范化成 AA:BB:CC:DD:EE:FF;不合法返回 null */
+    /** Testable: normalize a MAC to AA:BB:CC:DD:EE:FF; null when invalid */
     public static String normalizeMac(String raw) {
         if (raw == null) return null;
         StringBuilder hex = new StringBuilder();
@@ -277,6 +387,18 @@ public final class WolApi {
             out.append(hex, i, i + 2);
         }
         return out.toString();
+    }
+
+    private static boolean flag(JsonObject o, String k) {
+        return o.has(k) && o.get(k).isJsonPrimitive() && o.get(k).getAsBoolean();
+    }
+
+    private static int index(JsonObject o) {
+        try {
+            return o.has(".index") ? o.get(".index").getAsInt() : 0;
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     private static String str(JsonObject o, String k) {

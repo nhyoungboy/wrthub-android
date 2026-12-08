@@ -21,13 +21,15 @@ import java.util.Map;
  * file.exec on /usr/bin/etherwake and /usr/bin/wol).
  *
  * Saved targets (name, mac, iface, broadcast, password) and the default program live in the
- * UCI config luci-wol and are read with loadConfig.
+ * UCI config luci-wol: read with loadConfig, written with saveTarget / deleteTarget.
  */
 public final class WolApi {
 
     public static final String ETHERWAKE = "/usr/bin/etherwake";
     public static final String WOL = "/usr/bin/wol";
     public static final String WAKEONLAN = "/usr/bin/wakeonlan";
+
+    private static final String CONFIG = "luci-wol";
 
     /** true when the router provides luci.wol; decided by the last checkTools call */
     private static boolean useLuciWol;
@@ -55,13 +57,17 @@ public final class WolApi {
 
     /** A saved target from the luci-wol UCI config */
     public static final class Target {
+        /** UCI section id (cfgXXXXXX), needed to delete it */
+        public final String section;
         public final String name;
         public final String mac;
         public final String iface;
         public final boolean broadcast;
         public final String password;
 
-        Target(String name, String mac, String iface, boolean broadcast, String password) {
+        Target(String section, String name, String mac, String iface, boolean broadcast,
+               String password) {
+            this.section = section;
             this.name = name;
             this.mac = mac;
             this.iface = iface;
@@ -102,7 +108,7 @@ public final class WolApi {
             return mac + " (" + label(c) + ")";
         }
 
-        boolean hasName(Context c) {
+        public boolean hasName(Context c) {
             return DeviceNameStore.get(c, mac) != null || !name.isEmpty();
         }
     }
@@ -180,7 +186,7 @@ public final class WolApi {
 
     /** Read the luci-wol config (saved targets and default program); failure gives an empty config */
     public static void loadConfig(ApiCallback<Config> cb) {
-        OpenWrtApi.getInstance().uciGetConfig("luci-wol", new ApiCallback<JsonObject>() {
+        OpenWrtApi.getInstance().uciGetConfig(CONFIG, new ApiCallback<JsonObject>() {
             @Override
             public void onSuccess(JsonObject result) {
                 cb.onSuccess(parseConfig(result));
@@ -205,6 +211,7 @@ public final class WolApi {
             JsonObject o = e.getValue().getAsJsonObject();
             String type = str(o, ".type");
             if ("target".equals(type)) {
+                if (!o.has(".name")) o.addProperty(".name", e.getKey());
                 targets.add(o);
             } else if ("defaults".equals(e.getKey()) || "wol".equals(type)) {
                 String exe = str(o, "executable");
@@ -216,10 +223,70 @@ public final class WolApi {
             String mac = normalizeMac(str(o, "mac"));
             if (mac == null) continue;
             String name = str(o, "name");
-            config.targets.add(new Target(name.isEmpty() ? mac : name, mac, str(o, "iface"),
-                    "1".equals(str(o, "broadcast")), str(o, "password")));
+            config.targets.add(new Target(str(o, ".name"), name.isEmpty() ? mac : name, mac,
+                    str(o, "iface"), "1".equals(str(o, "broadcast")), str(o, "password")));
         }
         return config;
+    }
+
+    /** Add a target to the router's luci-wol config, same fields as the web page, then commit */
+    public static void saveTarget(String name, String mac, String iface, boolean broadcast,
+                                  String password, ApiCallback<Void> cb) {
+        JsonObject values = new JsonObject();
+        values.addProperty("name", name);
+        values.addProperty("mac", mac);
+        if (iface != null && !iface.isEmpty()) values.addProperty("iface", iface);
+        if (broadcast) values.addProperty("broadcast", "1");
+        if (password != null && !password.isEmpty()) values.addProperty("password", password);
+        JsonObject p = new JsonObject();
+        p.addProperty("config", CONFIG);
+        p.addProperty("type", "target");
+        p.add("values", values);
+        OpenWrtApi.getInstance().makeUbusCall("uci", "add", p, null, new ApiCallback<JsonObject>() {
+            @Override
+            public void onSuccess(JsonObject r) {
+                commit(cb);
+            }
+
+            @Override
+            public void onFailure(ApiError error) {
+                cb.onFailure(error);
+            }
+        });
+    }
+
+    /** Remove a saved target by its UCI section id, then commit */
+    public static void deleteTarget(String section, ApiCallback<Void> cb) {
+        JsonObject p = new JsonObject();
+        p.addProperty("config", CONFIG);
+        p.addProperty("section", section);
+        OpenWrtApi.getInstance().makeUbusCall("uci", "delete", p, null, new ApiCallback<JsonObject>() {
+            @Override
+            public void onSuccess(JsonObject r) {
+                commit(cb);
+            }
+
+            @Override
+            public void onFailure(ApiError error) {
+                cb.onFailure(error);
+            }
+        });
+    }
+
+    private static void commit(ApiCallback<Void> cb) {
+        JsonObject p = new JsonObject();
+        p.addProperty("config", CONFIG);
+        OpenWrtApi.getInstance().makeUbusCall("uci", "commit", p, null, new ApiCallback<JsonObject>() {
+            @Override
+            public void onSuccess(JsonObject r) {
+                cb.onSuccess(null);
+            }
+
+            @Override
+            public void onFailure(ApiError error) {
+                cb.onFailure(error);
+            }
+        });
     }
 
     /** Hosts seen on the LAN, to pick a wake target; failure gives an empty list */

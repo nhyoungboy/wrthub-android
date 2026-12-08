@@ -12,6 +12,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
@@ -31,10 +32,12 @@ import java.util.List;
 /**
  * Wake on LAN screen.
  *
- * Three groups: target host / settings (program choice when both tools exist; interface and
- * broadcast for etherwake) / wake button. Targets saved in the router's luci-wol config are
- * listed first in the host picker and bring their interface, broadcast flag and password.
- * The last target and interface are remembered per router.
+ * Groups: target host / saved targets / settings (program choice when both tools exist;
+ * interface and broadcast for etherwake) / wake button.
+ *
+ * Saved targets live in the router's luci-wol config, so the web page and this app share them.
+ * Tap one to select it (its interface, broadcast flag and password come along), long-press to
+ * delete it. "Save as Target" stores the current host with the current interface and broadcast.
  */
 public class WolActivity extends AppCompatActivity {
 
@@ -75,12 +78,25 @@ public class WolActivity extends AppCompatActivity {
         return "wol.lastIface." + OpenWrtApi.getInstance().getHost();
     }
 
+    /** zh / en text for the strings added in this screen */
+    private String t(String zh, String en) {
+        return "zh".equals(getResources().getConfiguration().getLocales().get(0).getLanguage())
+                ? zh : en;
+    }
+
+    private WolApi.Target savedTarget(String mac) {
+        if (mac == null) return null;
+        for (WolApi.Target tg : config.targets) {
+            if (tg.mac.equals(mac)) return tg;
+        }
+        return null;
+    }
+
     /** Display name of the selected target; it may be missing from the lists (a powered-off host has no lease) */
     private String selectedDisplay() {
         if (selectedMac == null) return null;
-        for (WolApi.Target t : config.targets) {
-            if (t.mac.equals(selectedMac)) return t.name + " (" + t.mac + ")";
-        }
+        WolApi.Target saved = savedTarget(selectedMac);
+        if (saved != null) return saved.name + " (" + saved.mac + ")";
         for (WolApi.Host h : hosts) {
             if (h.mac.equals(selectedMac)) return h.display(this);
         }
@@ -114,9 +130,9 @@ public class WolActivity extends AppCompatActivity {
                 config = result;
                 applyDefaultExecutable();
                 if (selectedPassword == null) {
-                    for (WolApi.Target t : config.targets) {
-                        if (t.mac.equals(selectedMac) && !t.password.isEmpty()) {
-                            selectedPassword = t.password;
+                    for (WolApi.Target tg : config.targets) {
+                        if (tg.mac.equals(selectedMac) && !tg.password.isEmpty()) {
+                            selectedPassword = tg.password;
                         }
                     }
                 }
@@ -146,6 +162,20 @@ public class WolActivity extends AppCompatActivity {
                 boolean found = false;
                 for (WolApi.Iface i : list) if (i.name.equals(iface)) found = true;
                 if (iface == null || !found) iface = list.isEmpty() ? null : list.get(0).name;
+                render();
+            }
+
+            @Override
+            public void onFailure(ApiError error) {
+            }
+        });
+    }
+
+    private void reloadConfig() {
+        WolApi.loadConfig(new ApiCallback<WolApi.Config>() {
+            @Override
+            public void onSuccess(WolApi.Config result) {
+                config = result;
                 render();
             }
 
@@ -194,6 +224,28 @@ public class WolActivity extends AppCompatActivity {
         String display = selectedDisplay();
         target.addView(valueRow(getString(R.string.wol_host),
                 display != null ? display : notSelected, this::pickHost));
+        if (selectedMac != null && savedTarget(selectedMac) == null) {
+            target.addView(separator());
+            target.addView(valueRow(t("保存为目标主机", "Save as Target"), "", this::promptSaveTarget));
+        }
+
+        if (!config.targets.isEmpty()) {
+            sections.addView(header(t("已保存的目标", "Saved Targets")));
+            LinearLayout saved = card();
+            for (int i = 0; i < config.targets.size(); i++) {
+                WolApi.Target tg = config.targets.get(i);
+                if (i > 0) saved.addView(separator());
+                boolean on = tg.mac.equals(selectedMac);
+                View row = valueRow(tg.name, (on ? "✓ " : "") + tg.mac, () -> selectTarget(tg));
+                row.setOnLongClickListener(v -> {
+                    confirmDelete(tg);
+                    return true;
+                });
+                saved.addView(row);
+            }
+            sections.addView(note(t("轻点选择,长按删除。目标保存在路由器的 luci-wol 配置里,与网页端共用。",
+                    "Tap to select, long-press to delete. Targets are stored in the router's luci-wol config, shared with the web page.")));
+        }
 
         List<String> rows = settingRows();
         if (!rows.isEmpty()) {
@@ -238,26 +290,36 @@ public class WolActivity extends AppCompatActivity {
         action.addView(wake, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        sections.addView(note(getString(loaded && !tools.any() ? R.string.wol_no_tools : R.string.wol_footer)));
+    }
+
+    private TextView header(@StringRes int res) {
+        return header(getString(res));
+    }
+
+    private TextView header(String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextAppearance(R.style.TextAppearance_Wrthub_SectionHeader);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(dp(16), dp(20), 0, dp(8));
+        tv.setLayoutParams(lp);
+        return tv;
+    }
+
+    /** Small grey footer text under a group */
+    private TextView note(String text) {
         TextView footer = new TextView(this);
-        footer.setText(loaded && !tools.any() ? R.string.wol_no_tools : R.string.wol_footer);
+        footer.setText(text);
         footer.setTextSize(13);
         footer.setTextColor(getColor(R.color.label_secondary));
         footer.setLineSpacing(0, 1.1f);
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         flp.setMargins(dp(16), dp(8), dp(16), 0);
-        sections.addView(footer, flp);
-    }
-
-    private TextView header(@StringRes int res) {
-        TextView t = new TextView(this);
-        t.setText(res);
-        t.setTextAppearance(R.style.TextAppearance_Wrthub_SectionHeader);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(dp(16), dp(20), 0, dp(8));
-        t.setLayoutParams(lp);
-        return t;
+        footer.setLayoutParams(flp);
+        return footer;
     }
 
     /** Add a new group card to the page and return the container for its rows */
@@ -306,11 +368,11 @@ public class WolActivity extends AppCompatActivity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(24), dp(20), dp(24), dp(4));
-        TextView t = new TextView(this);
-        t.setText(title);
-        t.setTextSize(20);
-        t.setTextColor(getColor(R.color.label_primary));
-        box.addView(t);
+        TextView tv = new TextView(this);
+        tv.setText(title);
+        tv.setTextSize(20);
+        tv.setTextColor(getColor(R.color.label_primary));
+        box.addView(tv);
         TextView m = new TextView(this);
         m.setText(message);
         m.setTextSize(14);
@@ -330,8 +392,8 @@ public class WolActivity extends AppCompatActivity {
         int nh = Math.min(40, hosts.size());
         CharSequence[] items = new CharSequence[nt + nh + 1];
         for (int i = 0; i < nt; i++) {
-            WolApi.Target t = config.targets.get(i);
-            items[i] = t.name + " (" + t.mac + ")";
+            WolApi.Target tg = config.targets.get(i);
+            items[i] = tg.name + " (" + tg.mac + ")";
         }
         for (int i = 0; i < nh; i++) items[nt + i] = hosts.get(i).display(this);
         items[nt + nh] = getString(R.string.wol_manual_mac);
@@ -382,16 +444,82 @@ public class WolActivity extends AppCompatActivity {
     }
 
     /** A saved target brings its own interface, broadcast flag and password */
-    private void selectTarget(WolApi.Target t) {
-        selectedMac = t.mac;
-        selectedPassword = t.password.isEmpty() ? null : t.password;
-        if (!t.iface.isEmpty()) {
-            iface = t.iface;
+    private void selectTarget(WolApi.Target tg) {
+        selectedMac = tg.mac;
+        selectedPassword = tg.password.isEmpty() ? null : tg.password;
+        if (!tg.iface.isEmpty()) {
+            iface = tg.iface;
             prefs.edit().putString(lastIfaceKey(), iface).apply();
         }
-        broadcast = t.broadcast;
-        prefs.edit().putString(lastMacKey(), t.mac).apply();
+        broadcast = tg.broadcast;
+        prefs.edit().putString(lastMacKey(), tg.mac).apply();
         render();
+    }
+
+    /** Ask for a name, then store the current host with the current interface and broadcast flag */
+    private void promptSaveTarget() {
+        if (selectedMac == null) return;
+        String mac = selectedMac;
+        String suggestion = "";
+        for (WolApi.Host h : hosts) {
+            if (h.mac.equals(mac) && h.hasName(this)) suggestion = h.label(this);
+        }
+        EditText field = new EditText(this);
+        field.setHint(t("例如 NAS", "e.g. NAS"));
+        field.setSingleLine(true);
+        field.setText(suggestion);
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(dp(20), dp(4), dp(20), 0);
+        box.addView(field);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(t("保存为目标主机", "Save as Target"))
+                .setMessage(mac)
+                .setView(box)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.ok, (d, w) -> {
+                    String name = field.getText().toString().trim();
+                    saveTarget(name.isEmpty() ? mac : name, mac);
+                })
+                .show();
+        field.requestFocus();
+    }
+
+    private void saveTarget(String name, String mac) {
+        boolean ew = WolApi.ETHERWAKE.equals(executable);
+        WolApi.saveTarget(name, mac, ew ? iface : null, ew && broadcast, selectedPassword,
+                new ApiCallback<Void>() {
+                    @Override
+                    public void onSuccess(Void unused) {
+                        toast(t("已保存", "Saved"));
+                        reloadConfig();
+                    }
+
+                    @Override
+                    public void onFailure(ApiError error) {
+                        alert(t("保存失败:", "Save failed: ") + error.getMessage());
+                    }
+                });
+    }
+
+    private void confirmDelete(WolApi.Target tg) {
+        new MaterialAlertDialogBuilder(this)
+                .setMessage(t("从路由器删除目标「" + tg.name + "」?",
+                        "Delete target \"" + tg.name + "\" from the router?"))
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.action_delete, (d, w) ->
+                        WolApi.deleteTarget(tg.section, new ApiCallback<Void>() {
+                            @Override
+                            public void onSuccess(Void unused) {
+                                toast(t("已删除", "Deleted"));
+                                reloadConfig();
+                            }
+
+                            @Override
+                            public void onFailure(ApiError error) {
+                                alert(t("删除失败:", "Delete failed: ") + error.getMessage());
+                            }
+                        }))
+                .show();
     }
 
     private void pickExecutable() {
@@ -471,6 +599,10 @@ public class WolActivity extends AppCompatActivity {
                 alert(getString(R.string.wol_failed, error.getMessage()));
             }
         });
+    }
+
+    private void toast(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
     private void alert(String message) {

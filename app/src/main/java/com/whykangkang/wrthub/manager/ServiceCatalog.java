@@ -13,19 +13,15 @@ import com.whykangkang.wrthub.api.PluginChecker;
 import com.whykangkang.wrthub.ui.services.cron.CronTasksActivity;
 import com.whykangkang.wrthub.ui.services.diagnostics.NetworkDiagnosticsActivity;
 import com.whykangkang.wrthub.ui.services.firewall.FirewallManagementActivity;
-import com.whykangkang.wrthub.ui.services.filebrowser.FileBrowserActivity;
 import com.whykangkang.wrthub.ui.services.speedtest.SpeedTestActivity;
 import com.whykangkang.wrthub.ui.services.vnstat.VnstatActivity;
-import com.whykangkang.wrthub.ui.services.ftp.FtpServiceActivity;
 import com.whykangkang.wrthub.ui.services.interfaces.NetworkInterfacesActivity;
-import com.whykangkang.wrthub.ui.services.led.LedConfigActivity;
 import com.whykangkang.wrthub.ui.services.log.SystemLogActivity;
 import com.whykangkang.wrthub.ui.services.packages.PackageManagerActivity;
 import com.whykangkang.wrthub.ui.services.proxy.ProxyActivity;
 import com.whykangkang.wrthub.ui.services.ratelimit.DeviceRateLimitActivity;
 import com.whykangkang.wrthub.ui.services.samba.SambaServiceActivity;
 import com.whykangkang.wrthub.ui.services.ssh.SshConfigActivity;
-import com.whykangkang.wrthub.ui.services.terminal.TerminalActivity;
 import com.whykangkang.wrthub.ui.services.wol.WolActivity;
 import com.whykangkang.wrthub.ui.web.WebAccessActivity;
 
@@ -157,18 +153,6 @@ public final class ServiceCatalog {
                     R.string.svc_nas_sub, R.drawable.svc_nas, R.color.ios_indigo,
                     SambaServiceActivity.class, PluginChecker.Plugin.SAMBA, "samba4",
                     R.string.svc_need_samba),
-            new Descriptor(ServiceId.FILEBROWSER, R.string.svc_filebrowser,
-                    R.string.svc_filebrowser_sub, R.drawable.svc_filebrowser, R.color.ios_indigo,
-                    FileBrowserActivity.class, PluginChecker.Plugin.FILEBROWSER,
-                    "luci-app-filebrowser", R.string.svc_need_filebrowser),
-            new Descriptor(ServiceId.FTP, R.string.svc_ftp,
-                    R.string.svc_ftp_sub, R.drawable.svc_ftp, R.color.ios_purple,
-                    FtpServiceActivity.class, PluginChecker.Plugin.FTP, "vsftpd",
-                    R.string.svc_need_vsftpd),
-            new Descriptor(ServiceId.TERMINAL, R.string.svc_ai_terminal,
-                    R.string.svc_ai_terminal_sub, R.drawable.svc_ai_terminal, R.color.ios_purple,
-                    TerminalActivity.class, PluginChecker.Plugin.TTYD, "luci-app-ttyd",
-                    R.string.svc_need_ttyd),
             // etherwake 或 wol 有一个就行;装 luci-app-wol 会一并装上
             new Descriptor(ServiceId.WOL, R.string.svc_wol,
                     R.string.svc_wol_sub, R.drawable.svc_wol, R.color.ios_green,
@@ -185,10 +169,7 @@ public final class ServiceCatalog {
                     PackageManagerActivity.class, null, null, 0),
             new Descriptor(ServiceId.CRON, R.string.svc_cron,
                     R.string.svc_cron_sub, R.drawable.svc_cron, R.color.ios_teal,
-                    CronTasksActivity.class, null, null, 0),
-            new Descriptor(ServiceId.LED, R.string.svc_led,
-                    R.string.svc_led_sub, R.drawable.svc_led, R.color.ios_yellow,
-                    LedConfigActivity.class, null, null, 0)
+                    CronTasksActivity.class, null, null, 0)
     );
 
     private ServiceCatalog() {

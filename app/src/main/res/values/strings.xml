@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">WrtHub</string>
+    <string name="app_name">OpenWrt</string>
 
     <!-- Bottom navigation tabs -->
     <string name="tab_dashboard">Overview</string>
@@ -967,105 +967,6 @@
     <string name="speedtest_scope">This measures the link between your phone and the router — not your broadband speed.</string>
 
     <!-- ===== AI 终端 / AI 助手 ===== -->
-    <string name="svc_ai_terminal">AI Terminal</string>
-    <string name="svc_ai_terminal_sub">Run commands in plain language or directly</string>
-    <string name="svc_need_ttyd">The terminal needs the luci-app-ttyd package.</string>
-    <string name="term_back">Back</string>
-    <string name="term_menu">More</string>
-    <string name="term_retry">Retry</string>
-    <string name="term_status_connecting">Connecting…</string>
-    <string name="term_status_waiting_login">Waiting for login</string>
-    <string name="term_status_logging_in">Logging in…</string>
-    <string name="term_status_connected">Connected</string>
-    <string name="term_status_login_failed">Auto login failed</string>
-    <string name="term_status_failed">Not connected</string>
-    <string name="term_err_connect">Couldn\'t connect to the terminal: %1$s</string>
-    <string name="term_err_lan_hint">ttyd usually listens on the LAN only. Make sure your phone is on the same network as the router.</string>
-    <string name="term_err_auth">ttyd requires a username and password that the app couldn\'t provide. Check the credential setting of ttyd in the web admin.</string>
-    <string name="term_err_ssl">ttyd uses HTTPS with a certificate Android can\'t verify (usually self-signed). Turn off SSL for ttyd in the web admin and try again.</string>
-    <string name="term_err_unix_socket">ttyd is bound to a UNIX socket and has no network port, so the app can\'t connect. Switch it to port mode in the web admin.</string>
-    <string name="term_err_random_port">ttyd uses a random port (port=0), so the app can\'t connect. Set a fixed port in the web admin.</string>
-    <string name="term_err_not_running">ttyd isn\'t running. Enable it under System → Terminal → Config in the web admin.</string>
-    <string name="term_err_no_address">Couldn\'t determine the terminal address.</string>
-    <string name="term_login_failed_banner">Auto login failed. Please enter the password manually.</string>
-    <string name="term_login_timeout_banner">Login timed out. Reconnect from the menu at the top right.</string>
-    <string name="term_reconnect">Reconnect</string>
-    <string name="term_font_size">Text Size %1$d</string>
-    <string name="term_font_bigger">Larger Text</string>
-    <string name="term_font_smaller">Smaller Text</string>
-    <string name="term_auto_login">Auto Login</string>
-    <string name="term_clipboard_empty">The clipboard is empty</string>
-    <string name="ai_title">AI Assistant</string>
-    <string name="ai_on">On</string>
-    <string name="ai_off">Off</string>
-    <string name="ai_off_title">AI Assistant is off</string>
-    <string name="ai_off_message">Turn on the AI Assistant in Settings and enter an API key first.</string>
-    <string name="ai_go_settings">Go to Settings</string>
-    <string name="ai_model_pro">V4 Pro (more accurate)</string>
-    <string name="ai_model_flash">Flash (faster, cheaper)</string>
-    <string name="ai_err_invalid_key">Invalid API key. Check that it was copied completely.</string>
-    <string name="ai_err_permission">This key doesn\'t have permission. Check it in the DeepSeek console.</string>
-    <string name="ai_err_rate_limited">Too many requests. Try again later.</string>
-    <string name="ai_err_balance">Insufficient account balance. Top up in the DeepSeek console.</string>
-    <string name="ai_err_overloaded">The AI service is busy. Try again later.</string>
-    <string name="ai_err_refused">The AI declined this request.</string>
-    <string name="ai_err_truncated">The AI\'s answer was cut off. Make the request more specific and try again.</string>
-    <string name="ai_err_bad_response">Couldn\'t parse the AI response: %1$s</string>
-    <string name="ai_err_server">AI service error (%1$d): %2$s</string>
-    <string name="ai_err_network">Network error: %1$s</string>
-    <string name="ai_bad_empty">Empty response, please try again</string>
-    <string name="ai_bad_invalid_json">The result isn\'t valid JSON</string>
-    <string name="ai_bad_missing">Missing result</string>
-    <string name="ai_bad_not_json">Not JSON</string>
-    <string name="ai_panel_title">✦ AI Assistant</string>
-    <string name="ai_new_chat">New Chat</string>
-    <string name="ai_intro">Describe what you want to do. The AI suggests commands, runs them in the terminal after you confirm, and summarizes the results.</string>
-    <string name="ai_placeholder">e.g. Change the hostname to MyRouter</string>
-    <string name="ai_placeholder_followup">Ask a follow-up…</string>
-    <string name="ai_send">Send</string>
-    <string name="ai_thinking">Thinking…</string>
-    <string name="ai_summarizing">Summarizing the results…</string>
-    <string name="ai_confirm_run_title">Run these commands?</string>
-    <string name="ai_run">Run</string>
-    <string name="ai_run_high">I understand the risk, run</string>
-    <string name="ai_not_ready_title">The terminal isn\'t ready</string>
-    <string name="ai_not_ready_message">Log in first and wait for the # prompt and for the previous command to finish.</string>
-    <string name="ai_ran">▶︎ Ran</string>
-    <string name="ai_running">Running %1$d/%2$d</string>
-    <string name="ai_stop">Stop</string>
-    <string name="ai_commands_count">%1$d commands</string>
-    <string name="ai_copy_commands">Copy Commands</string>
-    <string name="ai_copied">Copied</string>
-    <string name="ai_no_output">(no output)</string>
-    <string name="ai_result_all_ok">Results · all %1$d succeeded</string>
-    <string name="ai_result_failed_code">Results · #%1$d failed (exit %2$d)</string>
-    <string name="ai_result_failed_status">Results · #%1$d %2$s</string>
-    <string name="ai_status_ok">OK</string>
-    <string name="ai_status_exit">Exit %1$d</string>
-    <string name="ai_status_interrupted">Interrupted</string>
-    <string name="ai_status_timed_out">Timed out, interrupted</string>
-    <string name="ai_status_skipped">Skipped</string>
-    <string name="ai_status_lost">Disconnected</string>
-    <string name="ai_risk_low">Low risk · read-only</string>
-    <string name="ai_risk_medium">Medium risk · changes config</string>
-    <string name="ai_risk_high">High risk</string>
-    <string name="ai_settings_footer">When on, you can describe what you want in plain language in AI Terminal; the AI suggests commands, runs them only after you confirm, and summarizes the results.\n\nUses DeepSeek with your own API key, billed per use. Each request sends your request, recent terminal output, and command results to DeepSeek. The key is stored encrypted on this device only.</string>
-    <string name="ai_enable">Enable AI Assistant</string>
-    <string name="ai_verifying">Verifying…</string>
-    <string name="ai_model">Model</string>
-    <string name="ai_api_key">API Key</string>
-    <string name="ai_change_key">Change Key</string>
-    <string name="ai_enter_key_title">Enter DeepSeek API Key</string>
-    <string name="ai_key_hint">Paste your DeepSeek API key (starts with sk-). You can create one at platform.deepseek.com.</string>
-    <string name="ai_key_empty">The key can\'t be empty.</string>
-    <string name="ai_verify_enable">Verify &amp; Enable</string>
-    <string name="ai_key_changed">API key changed.</string>
-    <string name="ai_enabled_done">AI Assistant is on. Tap the ✦ button at the top right of AI Terminal to use it.</string>
-    <string name="ai_verify_failed">Verification failed: %1$s</string>
-    <string name="ai_choose_model">Choose Model</string>
-    <string name="ai_disable_title">Turn Off AI Assistant</string>
-    <string name="ai_disable_message">Turning it off deletes the API key saved on this device.</string>
-    <string name="ai_disable">Turn Off</string>
 
     <!-- ===== 网络唤醒 ===== -->
     <string name="svc_wol">Wake on LAN</string>
@@ -1095,12 +996,4 @@
     <string name="wol_failed">Wake failed: %1$s</string>
 
     <!-- ===== AI 自动执行 ===== -->
-    <string name="ai_auto_mode">Auto Run</string>
-    <string name="ai_auto_mode_hint">Run commands without confirming</string>
-    <string name="ai_auto_confirm_title">Turn on Auto Run?</string>
-    <string name="ai_auto_confirm_message">When on, commands from the AI run on your router right away, without asking you to confirm each one.\n\nThe AI can misunderstand you or suggest wrong commands, which could drop your network, lose settings, or lock you out of the router. High-risk commands (firewall, network interfaces, passwords, reboot, firmware, deleting files, etc.) still wait for your confirmation, but the risk level is judged by the AI and may be wrong.\n\nYou can tap Stop at any time while commands run. It turns off automatically when you leave AI Terminal.</string>
-    <string name="ai_auto_confirm_ok">I understand, turn on</string>
-    <string name="ai_ran_auto">⚡ Ran automatically</string>
-    <string name="ai_auto_high_risk">⚡ High-risk commands don\'t run automatically. Review and run them yourself.</string>
-    <string name="ai_auto_round_limit">⚡ Ran automatically %1$d times in a row. Review before continuing.</string>
 </resources>

@@ -225,8 +225,6 @@ public class DashboardFragment extends Fragment {
             return;
         }
         container.addView(buildMetricsGrid());
-        favoritesCard = buildFavoritesCard();
-        container.addView(favoritesCard);
         container.addView(buildSystemInfoCard(data.routerInfo));
         if (!data.networkDevices.isEmpty()) {
             container.addView(buildNetworkDevicesCard());
@@ -237,9 +235,6 @@ public class DashboardFragment extends Fragment {
         if (!data.storage.isEmpty()) {
             container.addView(buildStorageCard());
         }
-        container.addView(buildBackupUpgradeCard());
-        container.addView(buildSecurityCard());
-        refreshFavoritesAvailabilityIfNeeded();
     }
 
     // =====================================================================

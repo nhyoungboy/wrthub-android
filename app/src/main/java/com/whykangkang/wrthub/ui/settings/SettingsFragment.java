@@ -18,7 +18,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.gson.JsonObject;
 import com.whykangkang.wrthub.R;
-import com.whykangkang.wrthub.api.AiAssistant;
 import com.whykangkang.wrthub.api.ApiCallback;
 import com.whykangkang.wrthub.api.ApiError;
 import com.whykangkang.wrthub.api.OpenWrtApi;
@@ -136,10 +135,6 @@ public class SettingsFragment extends Fragment {
         generalRows.addView(valueRow(R.string.set_widget_config, "",
                 () -> startActivity(new Intent(requireContext(),
                         WidgetConfigActivity.class))));
-        generalRows.addView(separator());
-        generalRows.addView(valueRow(R.string.ai_title,
-                getString(AiAssistant.isEnabled(requireContext()) ? R.string.ai_on : R.string.ai_off),
-                () -> startActivity(new Intent(requireContext(), AiSettingsActivity.class))));
     }
 
     private void pickInterval() {
@@ -221,8 +216,6 @@ public class SettingsFragment extends Fragment {
 
     private void buildOther() {
         otherRows.removeAllViews();
-        otherRows.addView(actionRow(R.string.set_about, R.color.label_primary, this::showAbout));
-        otherRows.addView(separator());
         otherRows.addView(actionRow(R.string.set_check_update, R.color.label_primary,
                 this::checkUpdate));
         otherRows.addView(separator());

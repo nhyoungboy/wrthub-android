@@ -62,9 +62,6 @@
             android:name=".ui.services.cron.CronTasksActivity"
             android:exported="false" />
         <activity
-            android:name=".ui.services.led.LedConfigActivity"
-            android:exported="false" />
-        <activity
             android:name=".ui.services.proxy.ProxyActivity"
             android:exported="false" />
         <activity
@@ -90,22 +87,6 @@
             android:exported="false" />
         <activity
             android:name=".ui.services.vnstat.VnstatConfigActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.services.filebrowser.FileBrowserBrowseActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.services.filebrowser.FilePreviewActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.services.filebrowser.FileBrowserActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name=".ui.services.ftp.FtpServiceActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.services.ftp.FtpBrowserActivity"
             android:exported="false" />
         <activity
             android:name=".ui.services.packages.PackageManagerActivity"
@@ -135,16 +116,6 @@
             android:exported="false" />
         <activity
             android:name=".ui.MainActivity"
-            android:exported="false" />
-        <!-- 旋转 / 键盘变化时不重建:终端会话和 AI 对话都在这个页面里,重建就断了 -->
-        <activity
-            android:name=".ui.services.terminal.TerminalActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard"
-            android:exported="false"
-            android:theme="@style/Theme.Wrthub.Terminal"
-            android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name=".ui.settings.AiSettingsActivity"
             android:exported="false" />
         <activity
             android:name=".ui.services.wol.WolActivity"

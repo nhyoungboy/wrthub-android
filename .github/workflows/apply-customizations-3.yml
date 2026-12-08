@@ -1,0 +1,66 @@
+name: Apply customizations 3
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/apply-customizations-3.yml'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Move Network Info card to second place and remove check-for-updates
+        run: |
+          J=app/src/main/java/com/whykangkang/wrthub
+          D=$J/ui/dashboard/DashboardFragment.java
+          S=$J/ui/settings/SettingsFragment.java
+          perl -0pi -e 's/\n\s*View netInfoCard = NetworkInfoCard\.build\(this, requireContext\(\), container\);\n\s*if \(netInfoCard != null\) container\.addView\(netInfoCard\);//' $D
+          perl -0pi -e 's/(\n\s*)(container\.addView\(buildMetricsGrid\(\)\);)/$1$2$1View netInfoCard = NetworkInfoCard.build(this, requireContext(), container);$1if (netInfoCard != null) container.addView(netInfoCard);/' $D
+          perl -0pi -e 's/\n\s*otherRows\.addView\(actionRow\(R\.string\.set_check_update, R\.color\.label_primary,\n\s*this::checkUpdate\)\);\n\s*otherRows\.addView\(separator\(\)\);//' $S
+          sed -i -e '/UpdatePrompt\.autoCheck(this);/d' -e '/import com\.whykangkang\.wrthub\.ui\.common\.UpdatePrompt;/d' $J/ui/MainActivity.java $J/ui/login/DeviceListActivity.java
+          echo "--- dashboard updateUI ---"
+          sed -n '/private void updateUI()/,/^    }/p' $D
+          echo "--- settings other rows ---"
+          grep -n 'otherRows.addView' $S
+          grep -A3 'buildMetricsGrid());' $D | grep -q 'NetworkInfoCard.build'
+          if [ "$(grep -c 'NetworkInfoCard.build' $D)" != "1" ]; then
+            echo "ERROR: network info card inserted more than once"
+            exit 1
+          fi
+          if grep -q 'set_check_update' $S; then
+            echo "ERROR: check-for-updates row still present"
+            exit 1
+          fi
+          if grep -rn 'UpdatePrompt.autoCheck' app/src; then
+            echo "ERROR: startup update check still present"
+            exit 1
+          fi
+
+      - name: Commit and push
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --stat
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "chore: network info second, remove check-for-updates"
+            git pull --rebase origin main
+            git push origin HEAD:main
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger APK build
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run android-apk.yml --ref main

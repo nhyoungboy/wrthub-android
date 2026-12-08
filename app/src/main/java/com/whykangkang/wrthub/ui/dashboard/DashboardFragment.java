@@ -224,6 +224,8 @@ public class DashboardFragment extends Fragment {
             container.addView(buildConnectionFailedCard());
             return;
         }
+        View netInfoCard = NetworkInfoCard.build(this, requireContext(), container);
+        if (netInfoCard != null) container.addView(netInfoCard);
         container.addView(buildMetricsGrid());
         container.addView(buildSystemInfoCard(data.routerInfo));
         if (!data.networkDevices.isEmpty()) {
@@ -1190,7 +1192,7 @@ public class DashboardFragment extends Fragment {
      * 可折叠卡片:点标题行展开/收起,状态记在 cardExpanded(默认收起)。
      * actionText 非空时在标题右侧放一个操作按钮(对应 iOS 的 createCollapsibleCardWithAction)。
      */
-    private View collapsibleCard(String cardId, @DrawableRes int iconRes,
+    View collapsibleCard(String cardId, @DrawableRes int iconRes,
                                  @ColorRes int colorRes, String title, View content,
                                  String actionText, Runnable action) {
         MaterialCardView card = newCard();

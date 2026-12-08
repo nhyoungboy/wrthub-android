@@ -17,6 +17,7 @@ import com.whykangkang.wrthub.ui.services.speedtest.SpeedTestActivity;
 import com.whykangkang.wrthub.ui.services.vnstat.VnstatActivity;
 import com.whykangkang.wrthub.ui.services.interfaces.NetworkInterfacesActivity;
 import com.whykangkang.wrthub.ui.services.log.SystemLogActivity;
+import com.whykangkang.wrthub.ui.services.nlbw.NlbwmonActivity;
 import com.whykangkang.wrthub.ui.services.packages.PackageManagerActivity;
 import com.whykangkang.wrthub.ui.services.proxy.ProxyActivity;
 import com.whykangkang.wrthub.ui.services.ratelimit.DeviceRateLimitActivity;
@@ -43,6 +44,7 @@ public final class ServiceCatalog {
         NETWORK_DIAGNOSTICS("networkDiagnostics"),
         DEVICE_RATE_LIMIT("deviceRateLimit"),
         VNSTAT("vnstat"),
+        NLBWMON("nlbwmon"),
         SPEEDTEST("speedtest"),
         PROXY("proxy"),
         SAMBA("samba"),
@@ -137,14 +139,7 @@ public final class ServiceCatalog {
                     R.string.svc_proxy_sub, R.drawable.svc_proxy, R.color.ios_purple,
                     ProxyActivity.class, PluginChecker.Plugin.OPENCLASH, "openclash",
                     R.string.svc_need_openclash),
-            new Descriptor(ServiceId.DEVICE_RATE_LIMIT, R.string.svc_rate_limit,
-                    R.string.svc_rate_limit_sub, R.drawable.svc_ratelimit, R.color.ios_orange,
-                    DeviceRateLimitActivity.class, PluginChecker.Plugin.EQOS, "eqos",
-                    R.string.svc_need_eqos),
-            new Descriptor(ServiceId.VNSTAT, R.string.svc_vnstat,
-                    R.string.svc_vnstat_sub, R.drawable.svc_vnstat, R.color.ios_teal,
-                    VnstatActivity.class, PluginChecker.Plugin.VNSTAT, "luci-app-vnstat2",
-                    R.string.svc_need_vnstat),
+            new Descriptor(ServiceId.NLBWMON, R.string.svc_nlbw, R.string.svc_nlbw_sub, R.drawable.svc_vnstat, R.color.ios_teal, NlbwmonActivity.class, PluginChecker.Plugin.NLBWMON, "luci-app-nlbwmon", R.string.svc_need_nlbw),
             // 内置功能:只靠 App 自己收发数据,不依赖路由器上的任何插件
             new Descriptor(ServiceId.SPEEDTEST, R.string.svc_speedtest,
                     R.string.svc_speedtest_sub, R.drawable.svc_speedtest, R.color.ios_orange,

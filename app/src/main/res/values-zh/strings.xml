@@ -58,7 +58,7 @@
     <string name="error_address_required">请输入地址</string>
     <string name="error_invalid_address">地址格式不正确</string>
     <string name="about_title">关于</string>
-    <string name="about_message">WrtHub —— OpenWrt 路由器管理工具\n版本 %1$s</string>
+    <string name="about_message">OpenWrt —— OpenWrt 路由器管理工具\n版本 %1$s</string>
     <string name="ok">好</string>
 
     <!-- 代理 / OpenClash -->
@@ -620,7 +620,7 @@
     <string name="common_not_set">未设置</string>
     <string name="common_not_logged_in">未登录</string>
     <string name="confirm_logout">退出登录并返回设备列表？</string>
-    <string name="about_full">WrtHub —— OpenWrt 路由器管理工具\n\n版本：%1$s (Build %2$d)\n开发者：Hongyue Wang\n\n© 2025 All rights reserved.</string>
+    <string name="about_full">OpenWrt —— OpenWrt 路由器管理工具\n\n版本：%1$s (Build %2$d)\n开发者：Hongyue Wang\n\n© 2025 All rights reserved.</string>
 
     <!-- 小组件设置 -->
     <string name="widget_primary">主参数</string>

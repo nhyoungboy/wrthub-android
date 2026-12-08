@@ -58,7 +58,7 @@
     <string name="error_address_required">Please enter an address</string>
     <string name="error_invalid_address">Invalid address format</string>
     <string name="about_title">About</string>
-    <string name="about_message">WrtHub — OpenWrt router manager\nVersion %1$s</string>
+    <string name="about_message">OpenWrt — OpenWrt router manager\nVersion %1$s</string>
     <string name="ok">OK</string>
 
     <!-- Proxy / OpenClash -->
@@ -168,7 +168,7 @@
     <string name="update_latest">You are on the latest version (%1$s).</string>
     <string name="update_failed">Could not check for updates: %1$s</string>
     <string name="update_available_title">New version %1$s</string>
-    <string name="update_force_note">This update is required to continue using WrtHub.</string>
+    <string name="update_force_note">This update is required to continue using OpenWrt.</string>
     <string name="update_now">Update Now</string>
     <string name="update_later">Later</string>
     <string name="update_no_browser">No browser available to open the download link.</string>
@@ -619,7 +619,7 @@
     <string name="common_not_set">Not set</string>
     <string name="common_not_logged_in">Not logged in</string>
     <string name="confirm_logout">Log out and return to the device list?</string>
-    <string name="about_full">WrtHub — OpenWrt router manager\n\nVersion: %1$s (Build %2$d)\nDeveloper: Hongyue Wang\n\n© 2025 All rights reserved.</string>
+    <string name="about_full">OpenWrt — OpenWrt router manager\n\nVersion: %1$s (Build %2$d)\nDeveloper: Hongyue Wang\n\n© 2025 All rights reserved.</string>
 
     <!-- Widget config -->
     <string name="widget_primary">Primary Metric</string>

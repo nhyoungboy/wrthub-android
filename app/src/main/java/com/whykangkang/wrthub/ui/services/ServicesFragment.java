@@ -105,8 +105,7 @@ public class ServicesFragment extends Fragment {
                 ServiceId.NETWORK_INTERFACES,
                 ServiceId.NETWORK_DIAGNOSTICS,
                 ServiceId.PROXY,
-                ServiceId.DEVICE_RATE_LIMIT,
-                ServiceId.VNSTAT,
+                ServiceId.NLBWMON,
                 ServiceId.SPEEDTEST)));
         groups.add(new Group(R.string.svc_group_file, ServiceCatalog.group(
                 ServiceId.SAMBA,

@@ -25,6 +25,7 @@ public final class PluginChecker {
         FTP("vsftpd"),
         FILEBROWSER("filebrowser"),
         VNSTAT("vnstat"),
+        NLBWMON("nlbwmon"),
         TTYD("ttyd"),
         /** 网络唤醒:etherwake 或 wol 有一个就行,不看 init 脚本 */
         WOL("wol");

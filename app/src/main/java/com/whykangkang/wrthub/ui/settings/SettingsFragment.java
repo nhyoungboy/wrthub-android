@@ -216,9 +216,6 @@ public class SettingsFragment extends Fragment {
 
     private void buildOther() {
         otherRows.removeAllViews();
-        otherRows.addView(actionRow(R.string.set_check_update, R.color.label_primary,
-                this::checkUpdate));
-        otherRows.addView(separator());
         otherRows.addView(actionRow(R.string.set_web_access, R.color.label_primary,
                 this::openWebAccess));
         otherRows.addView(separator());

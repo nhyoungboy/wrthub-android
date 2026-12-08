@@ -23,7 +23,6 @@ import com.whykangkang.wrthub.manager.RouterDeviceManager;
 import com.whykangkang.wrthub.manager.SettingsManager;
 import com.whykangkang.wrthub.model.RouterDevice;
 import com.whykangkang.wrthub.ui.MainActivity;
-import com.whykangkang.wrthub.ui.common.UpdatePrompt;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -77,7 +76,6 @@ public class DeviceListActivity extends AppCompatActivity {
         findViewById(R.id.btn_empty_info).setOnClickListener(about);
 
         // 未登录时停在这一页,更新检测也要走到(已登录的分支由 MainActivity 负责)
-        UpdatePrompt.autoCheck(this);
     }
 
     /**

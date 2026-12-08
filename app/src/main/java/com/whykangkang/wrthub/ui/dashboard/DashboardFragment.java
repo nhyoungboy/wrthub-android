@@ -224,9 +224,9 @@ public class DashboardFragment extends Fragment {
             container.addView(buildConnectionFailedCard());
             return;
         }
+        container.addView(buildMetricsGrid());
         View netInfoCard = NetworkInfoCard.build(this, requireContext(), container);
         if (netInfoCard != null) container.addView(netInfoCard);
-        container.addView(buildMetricsGrid());
         container.addView(buildSystemInfoCard(data.routerInfo));
         if (!data.networkDevices.isEmpty()) {
             container.addView(buildNetworkDevicesCard());

@@ -9,7 +9,6 @@ import androidx.fragment.app.FragmentTransaction;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.whykangkang.wrthub.R;
-import com.whykangkang.wrthub.ui.common.UpdatePrompt;
 import com.whykangkang.wrthub.ui.dashboard.DashboardFragment;
 import com.whykangkang.wrthub.ui.devices.DevicesFragment;
 import com.whykangkang.wrthub.ui.realtime.RealtimeFragment;
@@ -38,7 +37,6 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // 每次启动检测一次新版本(UpdatePrompt 内部按进程去重),没有更新时静默
-        UpdatePrompt.autoCheck(this);
     }
 
     private void switchTab(int itemId) {

@@ -101,25 +101,23 @@ public class ServicesFragment extends Fragment {
     private void buildGroups() {
         groups.clear();
         groups.add(new Group(R.string.svc_group_network, ServiceCatalog.group(
-                ServiceId.FIREWALL,
                 ServiceId.NETWORK_INTERFACES,
                 ServiceId.NETWORK_DIAGNOSTICS,
-                ServiceId.PROXY,
                 ServiceId.NLBWMON,
-                ServiceId.TIMECONTROL,
-                ServiceId.SPEEDTEST)));
+                ServiceId.WOL,
+                ServiceId.PROXY,
+                ServiceId.SPEEDTEST,
+                ServiceId.FIREWALL,
+                ServiceId.TIMECONTROL)));
         groups.add(new Group(R.string.svc_group_file, ServiceCatalog.group(
                 ServiceId.SAMBA,
                 ServiceId.FILEBROWSER,
                 ServiceId.FTP)));
         groups.add(new Group(R.string.svc_group_system, ServiceCatalog.group(
-                ServiceId.TERMINAL,
-                ServiceId.WOL,
                 ServiceId.SSH,
                 ServiceId.LOGS,
-                ServiceId.PACKAGES,
                 ServiceId.CRON,
-                ServiceId.LED)));
+                ServiceId.PACKAGES)));
     }
 
     private void render(LayoutInflater inflater, LinearLayout host) {

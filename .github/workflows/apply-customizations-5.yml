@@ -1,0 +1,69 @@
+name: Apply customizations 5
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/apply-customizations-5.yml'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Remove dashboard shortcuts and reorder service groups
+        run: |
+          J=app/src/main/java/com/whykangkang/wrthub
+          D=$J/ui/dashboard/DashboardFragment.java
+          F=$J/ui/services/ServicesFragment.java
+          perl -0pi -e 's/\n\s*favoritesCard = buildFavoritesCard\(\);\n\s*container\.addView\(favoritesCard\);\n\s*refreshFavoritesAvailabilityIfNeeded\(\);//' $D
+          perl -0pi -e 's/groups\.add\(new Group\(R\.string\.svc_group_network,.*?\)\)\);/groups.add(new Group(R.string.svc_group_network, ServiceCatalog.group(\n                ServiceId.NETWORK_INTERFACES,\n                ServiceId.NETWORK_DIAGNOSTICS,\n                ServiceId.NLBWMON,\n                ServiceId.WOL,\n                ServiceId.PROXY,\n                ServiceId.SPEEDTEST,\n                ServiceId.FIREWALL,\n                ServiceId.TIMECONTROL)));/s' $F
+          perl -0pi -e 's/groups\.add\(new Group\(R\.string\.svc_group_system,.*?\)\)\);/groups.add(new Group(R.string.svc_group_system, ServiceCatalog.group(\n                ServiceId.SSH,\n                ServiceId.LOGS,\n                ServiceId.CRON,\n                ServiceId.PACKAGES)));/s' $F
+          echo "--- dashboard updateUI ---"
+          sed -n '/private void updateUI()/,/^    }/p' $D
+          echo "--- service groups ---"
+          sed -n '/private void buildGroups()/,/^    }/p' $F
+          if grep -q 'container.addView(favoritesCard)' $D; then
+            echo "ERROR: shortcuts card still on the dashboard"
+            exit 1
+          fi
+          for id in WOL PACKAGES TIMECONTROL NLBWMON; do
+            if [ "$(grep -c "ServiceId\.$id" $F)" != "1" ]; then
+              echo "ERROR: ServiceId.$id should appear exactly once in ServicesFragment"
+              exit 1
+            fi
+          done
+          NET=$(sed -n '/svc_group_network/,/svc_group_file/p' $F)
+          echo "$NET" | grep -q 'ServiceId.WOL'
+          SYS=$(sed -n '/svc_group_system/,/^    }/p' $F)
+          if echo "$SYS" | grep -q 'ServiceId.WOL'; then
+            echo "ERROR: WOL still in system group"
+            exit 1
+          fi
+
+      - name: Commit and push
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --stat
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "chore: remove dashboard shortcuts, reorder service groups"
+            git pull --rebase origin main
+            git push origin HEAD:main
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger APK build
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run android-apk.yml --ref main

@@ -997,4 +997,7 @@
     <string name="wol_failed">唤醒失败：%1$s</string>
 
     <!-- ===== AI 自动执行 ===== -->
+    <string name="svc_timecontrol">上网时间控制</string>
+    <string name="svc_timecontrol_sub">按设备限制上网时间段</string>
+    <string name="svc_need_timecontrol">上网时间控制需要在路由器上安装 luci-app-timecontrol。</string>
 </resources>

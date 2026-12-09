@@ -237,6 +237,9 @@ public class DashboardFragment extends Fragment {
         if (!data.storage.isEmpty()) {
             container.addView(buildStorageCard());
         }
+        favoritesCard = buildFavoritesCard();
+        container.addView(favoritesCard);
+        refreshFavoritesAvailabilityIfNeeded();
     }
 
     // =====================================================================

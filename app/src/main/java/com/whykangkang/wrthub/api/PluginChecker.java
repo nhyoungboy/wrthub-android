@@ -26,6 +26,7 @@ public final class PluginChecker {
         FILEBROWSER("filebrowser"),
         VNSTAT("vnstat"),
         NLBWMON("nlbwmon"),
+        TIMECONTROL("timecontrol"),
         TTYD("ttyd"),
         /** 网络唤醒:etherwake 或 wol 有一个就行,不看 init 脚本 */
         WOL("wol");

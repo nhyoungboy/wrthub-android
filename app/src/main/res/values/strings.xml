@@ -996,4 +996,7 @@
     <string name="wol_failed">Wake failed: %1$s</string>
 
     <!-- ===== AI 自动执行 ===== -->
+    <string name="svc_timecontrol">Internet Time Control</string>
+    <string name="svc_timecontrol_sub">Limit online time per device</string>
+    <string name="svc_need_timecontrol">Internet time control requires the luci-app-timecontrol package.</string>
 </resources>

@@ -18,6 +18,7 @@ import com.whykangkang.wrthub.ui.services.vnstat.VnstatActivity;
 import com.whykangkang.wrthub.ui.services.interfaces.NetworkInterfacesActivity;
 import com.whykangkang.wrthub.ui.services.log.SystemLogActivity;
 import com.whykangkang.wrthub.ui.services.nlbw.NlbwmonActivity;
+import com.whykangkang.wrthub.ui.services.timecontrol.TimeControlActivity;
 import com.whykangkang.wrthub.ui.services.packages.PackageManagerActivity;
 import com.whykangkang.wrthub.ui.services.proxy.ProxyActivity;
 import com.whykangkang.wrthub.ui.services.ratelimit.DeviceRateLimitActivity;
@@ -45,6 +46,7 @@ public final class ServiceCatalog {
         DEVICE_RATE_LIMIT("deviceRateLimit"),
         VNSTAT("vnstat"),
         NLBWMON("nlbwmon"),
+        TIMECONTROL("timecontrol"),
         SPEEDTEST("speedtest"),
         PROXY("proxy"),
         SAMBA("samba"),
@@ -140,6 +142,7 @@ public final class ServiceCatalog {
                     ProxyActivity.class, PluginChecker.Plugin.OPENCLASH, "openclash",
                     R.string.svc_need_openclash),
             new Descriptor(ServiceId.NLBWMON, R.string.svc_nlbw, R.string.svc_nlbw_sub, R.drawable.svc_vnstat, R.color.ios_teal, NlbwmonActivity.class, PluginChecker.Plugin.NLBWMON, "luci-app-nlbwmon", R.string.svc_need_nlbw),
+            new Descriptor(ServiceId.TIMECONTROL, R.string.svc_timecontrol, R.string.svc_timecontrol_sub, R.drawable.svc_cron, R.color.ios_orange, TimeControlActivity.class, PluginChecker.Plugin.TIMECONTROL, "luci-app-timecontrol", R.string.svc_need_timecontrol),
             // 内置功能:只靠 App 自己收发数据,不依赖路由器上的任何插件
             new Descriptor(ServiceId.SPEEDTEST, R.string.svc_speedtest,
                     R.string.svc_speedtest_sub, R.drawable.svc_speedtest, R.color.ios_orange,

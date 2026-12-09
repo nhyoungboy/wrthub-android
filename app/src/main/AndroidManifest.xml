@@ -123,6 +123,8 @@
 
         <activity android:name=".ui.services.nlbw.NlbwmonActivity" android:exported="false" />
 
+        <activity android:name=".ui.services.timecontrol.TimeControlActivity" android:exported="false" />
+
         <receiver
             android:name=".widget.WrtHubWidgetProvider"
             android:exported="false">

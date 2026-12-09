@@ -1,0 +1,89 @@
+name: Apply customizations 4
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/apply-customizations-4.yml'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore shortcuts card and register Internet Time Control
+        run: |
+          J=app/src/main/java/com/whykangkang/wrthub
+          D=$J/ui/dashboard/DashboardFragment.java
+          C=$J/manager/ServiceCatalog.java
+          F=$J/ui/services/ServicesFragment.java
+          P=$J/api/PluginChecker.java
+          M=app/src/main/AndroidManifest.xml
+          if ! grep -q 'container.addView(favoritesCard)' $D; then
+            perl -0pi -e 's/(container\.addView\(buildStorageCard\(\)\);\n\s*\}\n)/$1        favoritesCard = buildFavoritesCard();\n        container.addView(favoritesCard);\n        refreshFavoritesAvailabilityIfNeeded();\n/' $D
+          fi
+          if ! grep -q 'TIMECONTROL' $C; then
+            perl -0pi -e 's/NLBWMON\("nlbwmon"\),/NLBWMON("nlbwmon"),\n        TIMECONTROL("timecontrol"),/' $C
+            perl -0pi -e 's/(new Descriptor\(ServiceId\.NLBWMON,[^\n]*\n)/$1            new Descriptor(ServiceId.TIMECONTROL, R.string.svc_timecontrol, R.string.svc_timecontrol_sub, R.drawable.svc_cron, R.color.ios_orange, TimeControlActivity.class, PluginChecker.Plugin.TIMECONTROL, "luci-app-timecontrol", R.string.svc_need_timecontrol),\n/' $C
+            perl -0pi -e 's/(import com\.whykangkang\.wrthub\.ui\.services\.nlbw\.NlbwmonActivity;)/$1\nimport com.whykangkang.wrthub.ui.services.timecontrol.TimeControlActivity;/' $C
+            perl -0pi -e 's/(ServiceId\.NLBWMON,)/$1\n                ServiceId.TIMECONTROL,/' $F
+            perl -0pi -e 's/NLBWMON\("nlbwmon"\),/NLBWMON("nlbwmon"),\n        TIMECONTROL("timecontrol"),/' $P
+            perl -0pi -e 's/(\n\s*)<receiver/$1<activity android:name=".ui.services.timecontrol.TimeControlActivity" android:exported="false" \/>$1<receiver/' $M
+          fi
+          echo "--- dashboard updateUI ---"
+          sed -n '/private void updateUI()/,/^    }/p' $D
+          echo "--- service catalog ---"
+          grep -n 'new Descriptor' $C
+          echo "--- services network group ---"
+          grep -n 'ServiceId\.' $F
+          grep -q 'container.addView(favoritesCard)' $D
+          grep -q 'TimeControlActivity.class' $C
+          grep -q 'Plugin.TIMECONTROL' $C
+          grep -q 'TIMECONTROL("timecontrol")' $P
+          grep -q 'ServiceId.TIMECONTROL' $F
+          grep -q 'TimeControlActivity' $M
+          if [ "$(grep -c 'container.addView(favoritesCard)' $D)" != "1" ]; then
+            echo "ERROR: shortcuts card inserted more than once"
+            exit 1
+          fi
+
+      - name: Add Internet Time Control strings
+        run: |
+          EN=app/src/main/res/values/strings.xml
+          ZH=app/src/main/res/values-zh/strings.xml
+          if ! grep -q 'name="svc_timecontrol"' $EN; then
+            sed -i 's#</resources>#    <string name="svc_timecontrol">Internet Time Control</string>\n    <string name="svc_timecontrol_sub">Limit online time per device</string>\n    <string name="svc_need_timecontrol">Internet time control requires the luci-app-timecontrol package.</string>\n</resources>#' $EN
+          fi
+          if ! grep -q 'name="svc_timecontrol"' $ZH; then
+            sed -i 's#</resources>#    <string name="svc_timecontrol">上网时间控制</string>\n    <string name="svc_timecontrol_sub">按设备限制上网时间段</string>\n    <string name="svc_need_timecontrol">上网时间控制需要在路由器上安装 luci-app-timecontrol。</string>\n</resources>#' $ZH
+          fi
+          grep -n 'svc_timecontrol\|svc_need_timecontrol' $EN $ZH
+          test "$(grep -c 'name="svc_timecontrol"' $EN)" = "1"
+          test "$(grep -c 'name="svc_timecontrol"' $ZH)" = "1"
+
+      - name: Commit and push
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --stat
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "chore: register Internet Time Control, restore shortcuts card"
+            git pull --rebase origin main
+            git push origin HEAD:main
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger APK build
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run android-apk.yml --ref main

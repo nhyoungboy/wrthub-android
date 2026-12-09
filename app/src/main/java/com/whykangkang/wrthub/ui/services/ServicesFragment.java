@@ -107,8 +107,7 @@ public class ServicesFragment extends Fragment {
                 ServiceId.WOL,
                 ServiceId.PROXY,
                 ServiceId.SPEEDTEST,
-                ServiceId.FIREWALL,
-                ServiceId.TIMECONTROL)));
+                ServiceId.FIREWALL)));
         groups.add(new Group(R.string.svc_group_file, ServiceCatalog.group(
                 ServiceId.SAMBA,
                 ServiceId.FILEBROWSER,
